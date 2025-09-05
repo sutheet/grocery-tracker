@@ -1,0 +1,1420 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Grocery Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+
+        .modal-bg {
+            background-color: rgba(0, 0, 0, 0.5);
+        }
+
+        input,
+        select,
+        button {
+            transition: all 0.2s ease-in-out;
+        }
+
+        [data-page] {
+            display: none;
+        }
+        
+        [data-subpage] {
+            display: none;
+        }
+        
+        [data-page].active-page,
+        [data-subpage].active-subpage {
+            display: block;
+        }
+
+
+        .list-item:hover {
+            transform: scale(1.02);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1-px rgba(0, 0, 0, 0.06);
+        }
+
+        .dark .list-item {
+            background-color: #374151;
+            color: #d1d5db;
+        }
+
+        .dark .list-item:hover {
+            background-color: #4b5563;
+        }
+
+        .checked-item {
+            text-decoration: line-through;
+            color: #9ca3af;
+        }
+
+        #barcode-scanner-modal #interactive.viewport {
+            width: 100%;
+            height: 300px;
+        }
+        #barcode-scanner-modal video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+    </style>
+</head>
+
+<body class="bg-gray-100 dark:bg-gray-900 text-gray-800 dark:text-gray-200">
+
+    <!-- Main Container -->
+    <div class="container mx-auto p-4 md:p-8">
+
+        <!-- Header and Navigation -->
+        <header class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl mb-4 md:mb-8 p-4 flex flex-col md:flex-row items-center justify-between">
+            <h1 class="text-2xl md:text-3xl font-bold text-center flex-1">Grocery Tracker</h1>
+            <p id="user-id" class="text-xs text-gray-500 dark:text-gray-400 mt-2 md:mt-0 text-center md:text-right truncate flex-1"></p>
+
+            <!-- Mode Toggle -->
+            <button id="mode-toggle" class="mt-4 md:mt-0 p-2 rounded-full bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 focus:outline-none">
+                <svg id="moon-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" class="w-6 h-6 text-gray-800 dark:text-gray-200">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+                </svg>
+            </button>
+
+            <!-- Navigation Buttons -->
+            <nav class="flex flex-wrap justify-center md:justify-end gap-2 mt-4 md:mt-0 flex-1">
+                <button data-target="shop" class="nav-btn bg-blue-600 text-white font-medium py-2 px-4 rounded-xl hover:bg-blue-700">Shop</button>
+                <button data-target="inventory" class="nav-btn bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 font-medium py-2 px-4 rounded-xl hover:bg-gray-300 dark:hover:bg-gray-600">Inventory</button>
+                <button data-target="menu" class="nav-btn bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 font-medium py-2 px-4 rounded-xl hover:bg-gray-300 dark:hover:bg-gray-600">Menu</button>
+                <button data-target="recipes" class="nav-btn bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 font-medium py-2 px-4 rounded-xl hover:bg-gray-300 dark:hover:bg-gray-600">Recipes</button>
+                <button data-target="items" class="nav-btn bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 font-medium py-2 px-4 rounded-xl hover:bg-gray-300 dark:hover:bg-gray-600">Items</button>
+            </nav>
+        </header>
+
+        <!-- Main Content Area -->
+        <main class="bg-white dark:bg-gray-800 p-4 md:p-8 rounded-2xl shadow-xl w-full max-w-4xl mx-auto">
+
+            <!-- Shop Page -->
+            <div data-page="shop" class="active-page">
+                <h2 class="text-2xl font-bold mb-4 text-center">Shopping List</h2>
+
+                <!-- Filters and Total Cost -->
+                <div class="flex flex-col md:flex-row items-center justify-between gap-4 mb-4">
+                    <div class="flex-1 w-full md:w-auto">
+                        <label for="store-filter" class="block text-sm font-medium mb-1">Filter by Store</label>
+                        <select id="store-filter" class="w-full p-2 rounded-xl border border-gray-300 dark:border-gray-600 dark:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="all-stores">All Stores</option>
+                        </select>
+                    </div>
+                    <div class="flex flex-col md:flex-row gap-4 items-center">
+                        <div class="text-lg font-bold">
+                            Total List Cost: <span id="total-list-cost">0.00</span> ฿
+                        </div>
+                        <div class="text-lg font-bold">
+                            Total Cart Cost: <span id="total-cart-cost">0.00</span> ฿
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Add Item Form -->
+                <form id="addItemForm" class="flex flex-col gap-4 md:flex-row items-end mb-8">
+                    <div class="flex-1 w-full">
+                        <label for="itemName" class="block text-sm font-medium mb-1">Item Name</label>
+                        <input type="text" id="itemName" placeholder="e.g., Apple" required
+                            class="w-full p-3 rounded-xl border border-gray-300 dark:border-gray-600 dark:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div class="flex-1 w-full">
+                        <label for="quantity" class="block text-sm font-medium mb-1">Quantity</label>
+                        <input type="number" id="quantity" step="any" placeholder="e.g., 2"
+                            class="w-full p-3 rounded-xl border border-gray-300 dark:border-gray-600 dark:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div class="flex-1 w-full">
+                        <label for="unit" class="block text-sm font-medium mb-1">Unit</label>
+                        <input type="text" id="unit" placeholder="e.g., dozen"
+                            class="w-full p-3 rounded-xl border border-gray-300 dark:border-gray-600 dark:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div class="flex-1 w-full">
+                        <label for="storeName" class="block text-sm font-medium mb-1">Store Name</label>
+                        <input type="text" id="storeName" placeholder="e.g., Costco"
+                            class="w-full p-3 rounded-xl border border-gray-300 dark:border-gray-600 dark:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input type="checkbox" id="byWeight"
+                            class="rounded text-blue-600 focus:ring-blue-500 h-4 w-4">
+                        <label for="byWeight" class="text-sm font-medium">By Weight</label>
+                    </div>
+                    <button type="submit"
+                        class="w-full md:w-auto p-3 bg-blue-600 text-white rounded-xl font-medium hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500">Add</button>
+                </form>
+
+                <!-- Shopping List -->
+                <div id="shoppingList" class="flex flex-col gap-4">
+                    <!-- List items will be rendered here by JavaScript -->
+                </div>
+            </div>
+
+            <!-- Inventory Page -->
+            <div data-page="inventory">
+                <h2 class="text-2xl font-bold mb-4 text-center">Inventory</h2>
+
+                <!-- Manual Inventory Input Form -->
+                <form id="addInventoryItemForm" class="flex flex-col md:flex-row gap-4 mb-8 items-end">
+                    <div class="flex-1 w-full">
+                        <label for="invItemName" class="block text-sm font-medium mb-1">Item Name</label>
+                        <input type="text" id="invItemName" placeholder="e.g., Milk" required
+                            class="w-full p-3 rounded-xl border border-gray-300 dark:border-gray-600 dark:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div class="flex-1 w-full">
+                        <label for="invQuantity" class="block text-sm font-medium mb-1">Quantity</label>
+                        <input type="number" id="invQuantity" step="any" placeholder="e.g., 1"
+                            class="w-full p-3 rounded-xl border border-gray-300 dark:border-gray-600 dark:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div class="flex-1 w-full">
+                        <label for="invUnit" class="block text-sm font-medium mb-1">Unit</label>
+                        <input type="text" id="invUnit" placeholder="e.g., gallon"
+                            class="w-full p-3 rounded-xl border border-gray-300 dark:border-gray-600 dark:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input type="checkbox" id="invByWeight"
+                            class="rounded text-blue-600 focus:ring-blue-500 h-4 w-4">
+                        <label for="invByWeight" class="text-sm font-medium">By Weight</label>
+                    </div>
+                    <button type="submit"
+                        class="w-full md:w-auto p-3 bg-green-600 text-white rounded-xl font-medium hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500">Add to Inventory</button>
+                </form>
+
+                <div id="inventoryList" class="flex flex-col gap-4">
+                    <!-- Inventory items will be rendered here by JavaScript -->
+                </div>
+            </div>
+
+            <!-- Menu Page -->
+            <div data-page="menu">
+                <h2 class="text-2xl font-bold mb-4 text-center">Menu Planning</h2>
+                
+                <section class="bg-gray-100 dark:bg-gray-700 p-6 rounded-xl shadow-md mb-8">
+                    <h3 class="text-lg font-bold mb-4 text-gray-700 dark:text-gray-300">Add a New Meal</h3>
+                    <form id="addMealForm" class="flex flex-col sm:flex-row space-y-4 sm:space-y-0 sm:space-x-4 items-end">
+                        <div class="flex-1 w-full">
+                            <label for="mealDate" class="block text-sm font-medium mb-1">Date</label>
+                            <input type="date" id="mealDate" class="w-full p-3 rounded-xl border border-gray-300 dark:border-gray-600 dark:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                        </div>
+                        <div class="flex-1 w-full">
+                            <label for="mealNameSelect" class="block text-sm font-medium mb-1">Meal Name</label>
+                            <select id="mealNameSelect" class="w-full p-3 rounded-xl border border-gray-300 dark:border-gray-600 dark:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                                <option value="" disabled selected>Select a recipe...</option>
+                            </select>
+                        </div>
+                        <button type="submit" class="w-full sm:w-auto p-3 bg-blue-600 text-white rounded-xl font-medium hover:bg-blue-700">Add Meal</button>
+                    </form>
+                </section>
+
+                <div id="mealPlanContainer" class="space-y-6">
+                    <!-- Meal plan cards will be rendered here -->
+                </div>
+            </div>
+
+            <!-- Recipes Page -->
+            <div data-page="recipes">
+                <h2 class="text-2xl font-bold mb-4 text-center">Recipes</h2>
+                <p class="text-center text-gray-500 dark:text-gray-400">Add new recipes to use them in your meal plan.</p>
+                <section class="bg-gray-100 dark:bg-gray-700 p-6 rounded-xl shadow-md mb-8">
+                    <h3 class="text-lg font-bold mb-4 text-gray-700 dark:text-gray-300">Add a New Recipe</h3>
+                    <form id="addRecipeForm" class="space-y-4">
+                        <div>
+                            <label for="recipeNameInput" class="block text-sm font-medium mb-1">Recipe Name</label>
+                            <input type="text" id="recipeNameInput" placeholder="e.g., Spaghetti Carbonara" class="w-full p-3 rounded-xl border border-gray-300 dark:border-gray-600 dark:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                        </div>
+                        <div>
+                            <label for="recipeIngredientsInput" class="block text-sm font-medium mb-1">Ingredients (comma-separated)</label>
+                            <input type="text" id="recipeIngredientsInput" placeholder="e.g., Pasta, Eggs, Bacon" class="w-full p-3 rounded-xl border border-gray-300 dark:border-gray-600 dark:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <button type="submit" class="w-full p-3 bg-green-600 text-white rounded-xl font-medium hover:bg-green-700">Save Recipe</button>
+                    </form>
+                </section>
+                <div id="recipesListContainer" class="space-y-6">
+                    <!-- Recipes will be rendered here -->
+                </div>
+            </div>
+
+            <!-- Items Page (New Functionality) -->
+            <div data-page="items">
+                <h2 class="text-2xl font-bold mb-4 text-center">All Items</h2>
+                
+                <!-- Sub-navigation for items page -->
+                <div class="flex flex-wrap justify-center md:justify-end gap-2 mt-4 md:mt-0 mb-8">
+                    <button data-subtarget="items-add" class="items-nav-btn bg-blue-600 text-white font-medium py-2 px-4 rounded-xl hover:bg-blue-700">Add Item</button>
+                    <button data-subtarget="items-inventory" class="items-nav-btn bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 font-medium py-2 px-4 rounded-xl hover:bg-gray-300 dark:hover:bg-gray-600">Inventory List</button>
+                    <button data-subtarget="items-shop" class="items-nav-btn bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 font-medium py-2 px-4 rounded-xl hover:bg-gray-300 dark:hover:bg-gray-600">Shop View</button>
+                </div>
+                
+                <!-- Add Item Sub-page -->
+                <div data-subpage="items-add" class="active-subpage">
+                    <section class="bg-gray-100 dark:bg-gray-700 p-6 rounded-xl shadow-md">
+                        <h3 class="text-lg font-bold mb-4 text-gray-700 dark:text-gray-300">Add a New Item</h3>
+                        <form id="items-addItemForm" class="space-y-4">
+                            <div>
+                                <label for="items-itemName" class="block text-sm font-medium mb-1">Item Name</label>
+                                <input type="text" id="items-itemName" name="items-itemName" required class="w-full p-3 rounded-xl border border-gray-300 dark:border-gray-600 dark:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                            <div>
+                                <label for="items-itemDescription" class="block text-sm font-medium mb-1">Description</label>
+                                <textarea id="items-itemDescription" name="items-itemDescription" rows="3" required class="w-full p-3 rounded-xl border border-gray-300 dark:border-gray-600 dark:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label for="items-itemPrice" class="block text-sm font-medium mb-1">Price (฿)</label>
+                                    <input type="number" id="items-itemPrice" name="items-itemPrice" step="0.01" required class="w-full p-3 rounded-xl border border-gray-300 dark:border-gray-600 dark:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                </div>
+                                <div>
+                                    <label for="items-itemStock" class="block text-sm font-medium mb-1">Stock</label>
+                                    <input type="number" id="items-itemStock" name="items-itemStock" required class="w-full p-3 rounded-xl border border-gray-300 dark:border-gray-600 dark:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                </div>
+                            </div>
+                            <div>
+                                <label for="items-itemBarcode" class="block text-sm font-medium mb-1">Barcode</label>
+                                <div class="flex items-center gap-2">
+                                    <input type="text" id="items-itemBarcode" name="items-itemBarcode" class="flex-1 p-3 rounded-xl border border-gray-300 dark:border-gray-600 dark:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                    <button type="button" id="scan-barcode-btn" class="p-3 bg-blue-600 text-white rounded-xl font-medium hover:bg-blue-700">Scan</button>
+                                </div>
+                            </div>
+                            <div>
+                                <label for="items-itemImageUrl" class="block text-sm font-medium mb-1">Image</label>
+                                <div class="flex items-center gap-2">
+                                    <input type="file" id="image-capture-input" accept="image/*" capture="camera" class="hidden">
+                                    <button type="button" id="capture-image-btn" class="flex-1 p-3 bg-blue-600 text-white rounded-xl font-medium hover:bg-blue-700">Capture Image</button>
+                                    <input type="url" id="items-itemImageUrl" name="items-itemImageUrl" placeholder="Or enter image URL" class="flex-1 p-3 rounded-xl border border-gray-300 dark:border-gray-600 dark:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                </div>
+                                <div id="image-preview-container" class="mt-4 hidden">
+                                    <img id="image-preview" src="" alt="Image preview" class="w-full h-auto rounded-lg shadow-md">
+                                </div>
+                            </div>
+                            <button type="submit" class="w-full p-3 bg-green-600 text-white rounded-xl font-medium hover:bg-green-700">Add Item</button>
+                        </form>
+                    </section>
+                </div>
+                
+                <!-- Inventory List Sub-page -->
+                <div data-subpage="items-inventory">
+                    <div id="items-inventoryList" class="space-y-4">
+                        <!-- Inventory items will be rendered here by JS -->
+                    </div>
+                </div>
+
+                <!-- Shop View Sub-page -->
+                <div data-subpage="items-shop">
+                    <div id="items-shopItems" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                        <!-- Shop item cards will be rendered here by JS -->
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Edit/Details Modal for Shopping List and Inventory -->
+    <div id="detailsModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 modal-bg">
+        <div class="bg-white dark:bg-gray-800 p-8 rounded-2xl shadow-lg w-full max-w-md max-h-[90vh] flex flex-col">
+            <!-- Modal Header -->
+            <h2 class="text-2xl font-bold text-center mb-6" id="detailsModalTitle">Item Details</h2>
+
+            <!-- Modal Body (Scrollable) -->
+            <div class="overflow-y-auto pr-4 -mr-4 flex-1">
+                <form id="detailsForm" class="space-y-4">
+                    <input type="hidden" id="detailsItemId">
+                    <input type="hidden" id="detailsItemType">
+
+                    <div>
+                        <label for="detailsItemName" class="block text-sm font-medium">Item Name</label>
+                        <input type="text" id="detailsItemName" required
+                            class="mt-1 block w-full p-3 rounded-xl border border-gray-300 dark:border-gray-600 dark:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div>
+                        <label for="detailsBrand" class="block text-sm font-medium">Brand</label>
+                        <input type="text" id="detailsBrand"
+                            class="mt-1 block w-full p-3 rounded-xl border border-gray-300 dark:border-gray-600 dark:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div>
+                        <label for="detailsStoreName" class="block text-sm font-medium">Store</label>
+                        <input type="text" id="detailsStoreName"
+                            class="mt-1 block w-full p-3 rounded-xl border border-gray-300 dark:border-gray-600 dark:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div>
+                        <label for="detailsQuantity" class="block text-sm font-medium">Quantity</label>
+                        <input type="number" step="any" id="detailsQuantity"
+                            class="mt-1 block w-full p-3 rounded-xl border border-gray-300 dark:border-gray-600 dark:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div>
+                        <label for="detailsUnit" class="block text-sm font-medium">Unit</label>
+                        <input type="text" id="detailsUnit"
+                            class="mt-1 block w-full p-3 rounded-xl border border-gray-300 dark:border-gray-600 dark:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div>
+                        <label for="detailsByWeight" class="block text-sm font-medium">Cost by Weight?</label>
+                        <input type="checkbox" id="detailsByWeight" class="rounded text-blue-600 h-4 w-4">
+                    </div>
+                    <div>
+                        <label for="detailsCostPerUnit" class="block text-sm font-medium">Cost Per Unit (฿)</label>
+                        <input type="number" step="0.01" id="detailsCostPerUnit"
+                            class="mt-1 block w-full p-3 rounded-xl border border-gray-300 dark:border-gray-600 dark:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div class="p-3 bg-gray-100 dark:bg-gray-700 rounded-xl">
+                        <p class="font-semibold text-lg">Total Item Cost: <span id="calculated-item-cost">0.00</span> ฿</p>
+                    </div>
+                    <div>
+                        <label for="detailsPackingSize" class="block text-sm font-medium">Packing Size</label>
+                        <input type="text" id="detailsPackingSize"
+                            class="mt-1 block w-full p-3 rounded-xl border border-gray-300 dark:border-gray-600 dark:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+
+                    <div id="addToListBtnContainer" class="hidden">
+                        <button type="button" id="addToListBtn" class="p-3 bg-green-600 text-white w-full rounded-xl font-medium hover:bg-green-700">Add to Shopping List</button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="flex justify-end gap-2 mt-6">
+                <button type="button" id="detailsDeleteBtn"
+                    class="p-3 bg-red-600 text-white rounded-xl font-medium hover:bg-red-700 focus:outline-none">Delete</button>
+                <button type="button" id="detailsCloseBtn"
+                    class="p-3 bg-gray-300 dark:bg-gray-700 text-gray-800 dark:text-gray-200 rounded-xl font-medium hover:bg-gray-400 dark:hover:bg-gray-600 focus:outline-none">Close</button>
+                <button type="submit" form="detailsForm"
+                    class="p-3 bg-blue-600 text-white rounded-xl font-medium hover:bg-blue-700 focus:outline-none">Save Changes</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Barcode Scanner Modal -->
+    <div id="barcode-scanner-modal" class="hidden fixed inset-0 z-50 flex flex-col items-center justify-center p-4 modal-bg">
+        <div class="bg-white dark:bg-gray-800 p-8 rounded-2xl shadow-lg w-full max-w-lg">
+            <h2 class="text-xl font-bold mb-4 text-center">Scan Barcode</h2>
+            <div id="interactive" class="viewport rounded-xl overflow-hidden mb-4"></div>
+            <div class="flex justify-center gap-2">
+                <button id="stop-scan-btn" class="p-3 bg-red-600 text-white rounded-xl font-medium hover:bg-red-700">Stop Scan</button>
+                <p id="barcode-result" class="p-3 font-mono text-gray-800 dark:text-gray-200">Scanning...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50"></div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/quaggaJS/0.12.1/quagga.min.js"></script>
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, addDoc, setDoc, deleteDoc, onSnapshot, collection, query, updateDoc, getDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Global variables provided by the environment
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        let app;
+        let db;
+        let auth;
+        let userId;
+
+        // UI Elements
+        const navButtons = document.querySelectorAll('.nav-btn');
+        const pages = document.querySelectorAll('[data-page]');
+        const userIdDisplay = document.getElementById('user-id');
+        const modeToggleBtn = document.getElementById('mode-toggle');
+        const moonIcon = document.getElementById('moon-icon');
+
+        // Shopping List UI Elements
+        const storeFilter = document.getElementById('store-filter');
+        const addItemForm = document.getElementById('addItemForm');
+        const itemNameInput = document.getElementById('itemName');
+        const quantityInput = document.getElementById('quantity');
+        const unitInput = document.getElementById('unit');
+        const storeNameInput = document.getElementById('storeName');
+        const byWeightCheckbox = document.getElementById('byWeight');
+        const shoppingListDiv = document.getElementById('shoppingList');
+        const totalListCostSpan = document.getElementById('total-list-cost');
+        const totalCartCostSpan = document.getElementById('total-cart-cost');
+
+        // Inventory UI Elements
+        const addInventoryItemForm = document.getElementById('addInventoryItemForm');
+        const invItemNameInput = document.getElementById('invItemName');
+        const invQuantityInput = document.getElementById('invQuantity');
+        const invUnitInput = document.getElementById('invUnit');
+        const invByWeightCheckbox = document.getElementById('invByWeight');
+        const inventoryListDiv = document.getElementById('inventoryList');
+
+        // Global Modal UI Elements
+        const detailsModal = document.getElementById('detailsModal');
+        const detailsModalTitle = document.getElementById('detailsModalTitle');
+        const detailsForm = document.getElementById('detailsForm');
+        const detailsItemIdInput = document.getElementById('detailsItemId');
+        const detailsItemTypeInput = document.getElementById('detailsItemType');
+        const detailsItemNameInput = document.getElementById('detailsItemName');
+        const detailsBrandInput = document.getElementById('detailsBrand');
+        const detailsStoreNameInput = document.getElementById('detailsStoreName');
+        const detailsQuantityInput = document.getElementById('detailsQuantity');
+        const detailsUnitInput = document.getElementById('detailsUnit');
+        const detailsByWeightCheckbox = document.getElementById('detailsByWeight');
+        const detailsCostPerUnitInput = document.getElementById('detailsCostPerUnit');
+        const calculatedItemCostSpan = document.getElementById('calculated-item-cost');
+        const detailsPackingSizeInput = document.getElementById('detailsPackingSize');
+        const detailsDeleteBtn = document.getElementById('detailsDeleteBtn');
+        const detailsCloseBtn = document.getElementById('detailsCloseBtn');
+        const addToListBtnContainer = document.getElementById('addToListBtnContainer');
+        const addToListBtn = document.getElementById('addToListBtn');
+
+        // Meal Planner UI Elements
+        const addMealForm = document.getElementById('addMealForm');
+        const mealDateInput = document.getElementById('mealDate');
+        const mealNameSelect = document.getElementById('mealNameSelect');
+        const mealPlanContainer = document.getElementById('mealPlanContainer');
+
+        // Recipes UI Elements
+        const addRecipeForm = document.getElementById('addRecipeForm');
+        const recipeNameInput = document.getElementById('recipeNameInput');
+        const recipeIngredientsInput = document.getElementById('recipeIngredientsInput');
+        const recipesListContainer = document.getElementById('recipesListContainer');
+        
+        // New Items Page Elements
+        const itemsNavBtns = document.querySelectorAll('.items-nav-btn');
+        const itemsSubpages = document.querySelectorAll('[data-subpage]');
+        const itemsAddItemForm = document.getElementById('items-addItemForm');
+        const itemsInventoryList = document.getElementById('items-inventoryList');
+        const itemsShopItems = document.getElementById('items-shopItems');
+        const barcodeScannerModal = document.getElementById('barcode-scanner-modal');
+        const scanBarcodeBtn = document.getElementById('scan-barcode-btn');
+        const stopScanBtn = document.getElementById('stop-scan-btn');
+        const barcodeResult = document.getElementById('barcode-result');
+        const itemsItemBarcodeInput = document.getElementById('items-itemBarcode');
+        const captureImageBtn = document.getElementById('capture-image-btn');
+        const imageCaptureInput = document.getElementById('image-capture-input');
+        const imagePreviewContainer = document.getElementById('image-preview-container');
+        const imagePreview = document.getElementById('image-preview');
+        const itemsItemNameInput = document.getElementById('items-itemName');
+        const itemsItemDescriptionInput = document.getElementById('items-itemDescription');
+        const itemsItemImageUrlInput = document.getElementById('items-itemImageUrl');
+
+
+        let stores = new Set();
+        let currentFilterStore = 'all-stores';
+        let shoppingListListener = null;
+        let inventoryListener = null;
+        let mealPlanListener = null;
+        let recipesListener = null;
+        let globalItemsListener = null;
+
+        // --- Core App Logic ---
+
+        // Initialize Firebase on window load
+        window.onload = async function() {
+            try {
+                if (Object.keys(firebaseConfig).length === 0) {
+                    console.error("Firebase config is empty. Please check the environment variables.");
+                    return;
+                }
+                app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+
+                // Set initial mode to dark if not set
+                if (localStorage.getItem('theme') === 'dark' || (!localStorage.getItem('theme') && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                    document.documentElement.classList.add('dark');
+                }
+
+                onAuthStateChanged(auth, async (user) => {
+                    if (user) {
+                        userId = user.uid;
+                        userIdDisplay.textContent = 'User ID: ' + userId;
+                        // Start listening for real-time updates after auth state is confirmed
+                        startListeners();
+                        showPage('shop'); // Default to shopping list page
+                        showSubpage('items-add'); // Default to Add Item on the items page
+                    } else {
+                        // Not authenticated yet, sign in
+                        try {
+                            if (initialAuthToken) {
+                                await signInWithCustomToken(auth, initialAuthToken);
+                            } else {
+                                await signInAnonymously(auth);
+                            }
+                        } catch (error) {
+                            console.error("Authentication failed: ", error);
+                        }
+                    }
+                });
+            } catch (e) {
+                console.error("Failed to initialize Firebase:", e);
+            }
+        };
+
+        function startListeners() {
+            if (!db || !userId) {
+                console.error("Firestore or User ID not available.");
+                return;
+            }
+            startShoppingListListener();
+            startInventoryListener();
+            startMealPlanListener();
+            startRecipesListener();
+            startGlobalItemsListener();
+        }
+
+        function showPage(pageName) {
+            pages.forEach(page => {
+                page.style.display = 'none';
+            });
+            document.querySelector(`[data-page="${pageName}"]`).style.display = 'block';
+
+            navButtons.forEach(btn => {
+                if (btn.dataset.target === pageName) {
+                    btn.classList.add('bg-blue-600', 'text-white');
+                    btn.classList.remove('bg-gray-200', 'dark:bg-gray-700', 'text-gray-800', 'dark:text-gray-200');
+                } else {
+                    btn.classList.add('bg-gray-200', 'dark:bg-gray-700', 'text-gray-800', 'dark:text-gray-200');
+                    btn.classList.remove('bg-blue-600', 'text-white');
+                }
+            });
+        }
+        
+        function showSubpage(subpageName) {
+            itemsSubpages.forEach(subpage => {
+                subpage.classList.remove('active-subpage');
+            });
+            document.querySelector(`[data-subpage="${subpageName}"]`).classList.add('active-subpage');
+
+            itemsNavBtns.forEach(btn => {
+                if (btn.dataset.subtarget === subpageName) {
+                    btn.classList.add('bg-blue-600', 'text-white');
+                    btn.classList.remove('bg-gray-200', 'dark:bg-gray-700', 'text-gray-800', 'dark:text-gray-200');
+                } else {
+                    btn.classList.add('bg-gray-200', 'dark:bg-gray-700', 'text-gray-800', 'dark:text-gray-200');
+                    btn.classList.remove('bg-blue-600', 'text-white');
+                }
+            });
+        }
+
+        navButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                showPage(btn.dataset.target);
+            });
+        });
+        
+        itemsNavBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                showSubpage(btn.dataset.subtarget);
+            });
+        });
+
+        modeToggleBtn.addEventListener('click', () => {
+            document.documentElement.classList.toggle('dark');
+            if (document.documentElement.classList.contains('dark')) {
+                localStorage.setItem('theme', 'dark');
+            } else {
+                localStorage.setItem('theme', 'light');
+            }
+        });
+
+        // --- Shopping List Logic ---
+
+        function startShoppingListListener() {
+            if (shoppingListListener) shoppingListListener(); // Unsubscribe from previous listener
+            const itemsCollectionPath = `artifacts/${appId}/users/${userId}/shoppingList`;
+            const q = query(collection(db, itemsCollectionPath));
+
+            shoppingListListener = onSnapshot(q, (querySnapshot) => {
+                shoppingListDiv.innerHTML = '';
+                stores.clear();
+                let storeOptions = '<option value="all-stores">All Stores</option>';
+                let totalListCost = 0;
+                let totalCartCost = 0;
+
+                if (querySnapshot.empty) {
+                    shoppingListDiv.innerHTML = '<p class="text-center text-gray-500">Your shopping list is empty. Add a new item above!</p>';
+                } else {
+                    querySnapshot.forEach((doc) => {
+                        const item = doc.data();
+                        if (item.storeName && !stores.has(item.storeName)) {
+                            stores.add(item.storeName);
+                        }
+                        // Add to total list cost
+                        if (item.price) {
+                            totalListCost += item.price;
+                        }
+
+                        // Add to total cart cost if in cart
+                        if (item.isInCart && item.price) {
+                            totalCartCost += item.price;
+                        }
+                    });
+                    stores.forEach(store => {
+                        storeOptions += `<option value="${store}">${store}</option>`;
+                    });
+                    storeFilter.innerHTML = storeOptions;
+                    if (currentFilterStore !== 'all-stores') {
+                        storeFilter.value = currentFilterStore;
+                    }
+
+                    querySnapshot.forEach((doc) => {
+                        const item = doc.data();
+                        if (currentFilterStore === 'all-stores' || item.storeName === currentFilterStore) {
+                             renderShoppingListItem(doc);
+                        }
+                    });
+                }
+                totalListCostSpan.textContent = totalListCost.toFixed(2);
+                totalCartCostSpan.textContent = totalCartCost.toFixed(2);
+            }, (error) => {
+                console.error("Error fetching shopping list: ", error);
+                shoppingListDiv.innerHTML = '<p class="text-center text-red-500">Failed to load shopping list. Please try again.</p>';
+            });
+        }
+
+        storeFilter.addEventListener('change', (e) => {
+            currentFilterStore = e.target.value;
+            startShoppingListListener();
+        });
+
+        addItemForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!userId) return;
+
+            const name = itemNameInput.value.trim();
+            const storeName = storeNameInput.value.trim() || '';
+            const quantity = quantityInput.value.trim() ? parseFloat(quantityInput.value) : '';
+            const unit = unitInput.value.trim() || '';
+            const byWeight = byWeightCheckbox.checked;
+
+            if (name === '') return;
+
+            try {
+                await addDoc(collection(db, `artifacts/${appId}/users/${userId}/shoppingList`), {
+                    name,
+                    storeName,
+                    quantity,
+                    unit,
+                    byWeight,
+                    price: 0,
+                    pricePerUnit: '',
+                    packingSize: '',
+                    isInCart: false,
+                    createdAt: new Date()
+                });
+                itemNameInput.value = '';
+                quantityInput.value = '';
+                unitInput.value = '';
+                storeNameInput.value = '';
+                byWeightCheckbox.checked = false;
+            } catch (e) {
+                console.error("Error adding shopping list item: ", e);
+            }
+        });
+
+        function renderShoppingListItem(doc) {
+            const item = doc.data();
+            const itemId = doc.id;
+            const itemDiv = document.createElement('div');
+            itemDiv.className = `list-item p-4 rounded-xl shadow-sm cursor-pointer flex justify-between items-center transition-transform hover:shadow-lg bg-gray-50 dark:bg-gray-700 ${item.isInCart ? 'checked-item' : ''}`;
+            itemDiv.setAttribute('data-id', itemId);
+
+            const checkboxContainer = document.createElement('div');
+            checkboxContainer.className = 'flex items-center gap-4 flex-1';
+
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.checked = item.isInCart;
+            checkbox.className = 'form-checkbox h-5 w-5 text-blue-600 rounded-md';
+            checkbox.addEventListener('click', (e) => {
+                e.stopPropagation(); // Prevent the parent div's click from firing
+                const newStatus = e.target.checked;
+                updateDoc(doc(db, `artifacts/${appId}/users/${userId}/shoppingList`, itemId), {
+                    isInCart: newStatus
+                }).catch(e => console.error("Error updating item status: ", e));
+            });
+
+            const itemDetails = document.createElement('div');
+
+            const itemName = document.createElement('p');
+            itemName.className = 'text-lg font-semibold';
+            itemName.textContent = item.name;
+
+            const subDetails = document.createElement('p');
+            subDetails.className = 'text-sm text-gray-500 dark:text-gray-400 mt-1';
+            let detailsText = [];
+            if (item.storeName) detailsText.push(`Store: ${item.storeName}`);
+            if (item.quantity) detailsText.push(`Qty: ${item.quantity}`);
+            if (item.unit) detailsText.push(`Unit: ${item.unit}`);
+            if (item.price) detailsText.push(`Cost: ${item.price.toFixed(2)} ฿`);
+
+            subDetails.textContent = detailsText.join(' • ');
+
+            itemDetails.appendChild(itemName);
+            itemDetails.appendChild(subDetails);
+
+            checkboxContainer.appendChild(checkbox);
+            checkboxContainer.appendChild(itemDetails);
+
+            itemDiv.appendChild(checkboxContainer);
+            itemDiv.onclick = () => showDetailsModal(item, itemId, 'shoppingList');
+
+            shoppingListDiv.appendChild(itemDiv);
+        }
+
+        // --- Inventory Logic ---
+
+        function startInventoryListener() {
+            if (inventoryListener) inventoryListener(); // Unsubscribe from previous listener
+            const itemsCollectionPath = `artifacts/${appId}/users/${userId}/inventory`;
+            const q = query(collection(db, itemsCollectionPath));
+
+            inventoryListener = onSnapshot(q, (querySnapshot) => {
+                inventoryListDiv.innerHTML = '';
+                if (querySnapshot.empty) {
+                    inventoryListDiv.innerHTML = '<p class="text-center text-gray-500 dark:text-gray-400">Your inventory is empty. Add a new item above!</p>';
+                } else {
+                    querySnapshot.forEach((doc) => {
+                        renderInventoryItem(doc);
+                    });
+                }
+            }, (error) => {
+                console.error("Error fetching inventory: ", error);
+                inventoryListDiv.innerHTML = '<p class="text-center text-red-500">Failed to load inventory. Please try again.</p>';
+            });
+        }
+
+        addInventoryItemForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!userId) return;
+            const name = invItemNameInput.value.trim();
+            const quantity = invQuantityInput.value.trim() ? parseFloat(invQuantityInput.value) : '';
+            const unit = invUnitInput.value.trim() || '';
+            const byWeight = invByWeightCheckbox.checked;
+
+            if (name === '') return;
+
+            try {
+                await addDoc(collection(db, `artifacts/${appId}/users/${userId}/inventory`), {
+                    name,
+                    quantity,
+                    unit,
+                    byWeight,
+                    brand: '',
+                    packingSize: '',
+                    lastPurchaseStore: '',
+                    lastPurchasePrice: '',
+                    addedAt: new Date()
+                });
+                invItemNameInput.value = '';
+                invQuantityInput.value = '';
+                invUnitInput.value = '';
+                invByWeightCheckbox.checked = false;
+            } catch (e) {
+                console.error("Error adding inventory item: ", e);
+            }
+        });
+
+        function renderInventoryItem(doc) {
+            const item = doc.data();
+            const itemId = doc.id;
+            const itemDiv = document.createElement('div');
+            itemDiv.className = 'list-item p-4 rounded-xl shadow-sm cursor-pointer flex justify-between items-center transition-transform hover:shadow-lg bg-gray-50 dark:bg-gray-700';
+            itemDiv.setAttribute('data-id', itemId);
+
+            const itemDetails = document.createElement('div');
+            itemDetails.className = 'flex-1';
+
+            const itemName = document.createElement('p');
+            itemName.className = 'text-lg font-semibold';
+            itemName.textContent = item.name;
+
+            const subDetails = document.createElement('p');
+            subDetails.className = 'text-sm text-gray-500 dark:text-gray-400 mt-1';
+            let detailsText = [];
+            if (item.quantity) detailsText.push(`Qty: ${item.quantity}`);
+            if (item.unit) detailsText.push(`Unit: ${item.unit}`);
+            if (item.byWeight) detailsText.push(`By Weight: Yes`);
+            if (item.addedAt) detailsText.push(`Added: ${item.addedAt.toDate().toLocaleDateString()}`);
+
+            subDetails.textContent = detailsText.join(' • ');
+
+            itemDetails.appendChild(itemName);
+            itemDetails.appendChild(subDetails);
+
+            itemDiv.appendChild(itemDetails);
+            itemDiv.onclick = () => showDetailsModal(item, itemId, 'inventory');
+
+            inventoryListDiv.appendChild(itemDiv);
+        }
+
+        // --- Details Modal Logic ---
+
+        function showDetailsModal(item, itemId, itemType) {
+            detailsItemIdInput.value = itemId;
+            detailsItemTypeInput.value = itemType;
+            detailsItemNameInput.value = item.name || '';
+            detailsBrandInput.value = item.brand || '';
+            detailsStoreNameInput.value = item.storeName || item.lastPurchaseStore || '';
+            detailsQuantityInput.value = item.quantity || '';
+            detailsUnitInput.value = item.unit || '';
+            detailsByWeightCheckbox.checked = item.byWeight || false;
+            detailsCostPerUnitInput.value = item.pricePerUnit || item.lastPurchasePrice || '';
+            detailsPackingSizeInput.value = item.packingSize || '';
+
+            calculateItemTotalCost();
+
+            // Listen for input changes to recalculate
+            detailsQuantityInput.addEventListener('input', calculateItemTotalCost);
+            detailsCostPerUnitInput.addEventListener('input', calculateItemTotalCost);
+
+            if (itemType === 'inventory') {
+                addToListBtnContainer.classList.remove('hidden');
+            } else {
+                addToListBtnContainer.classList.add('hidden');
+            }
+
+            detailsModal.classList.remove('hidden');
+        }
+
+        function calculateItemTotalCost() {
+            const quantity = parseFloat(detailsQuantityInput.value);
+            const costPerUnit = parseFloat(detailsCostPerUnitInput.value);
+
+            if (!isNaN(quantity) && !isNaN(costPerUnit)) {
+                const total = quantity * costPerUnit;
+                calculatedItemCostSpan.textContent = total.toFixed(2);
+            } else {
+                calculatedItemCostSpan.textContent = '0.00';
+            }
+        }
+
+        detailsCloseBtn.addEventListener('click', () => {
+            detailsModal.classList.add('hidden');
+        });
+
+        addToListBtn.addEventListener('click', async () => {
+            const name = detailsItemNameInput.value.trim();
+            const storeName = detailsStoreNameInput.value.trim() || '';
+            const quantity = detailsQuantityInput.value.trim() ? parseFloat(detailsQuantityInput.value) : '';
+            const unit = detailsUnitInput.value.trim() || '';
+            const byWeight = detailsByWeightCheckbox.checked;
+
+            try {
+                await addDoc(collection(db, `artifacts/${appId}/users/${userId}/shoppingList`), {
+                    name,
+                    storeName,
+                    quantity,
+                    unit,
+                    byWeight,
+                    price: 0,
+                    pricePerUnit: '',
+                    packingSize: '',
+                    isInCart: false,
+                    createdAt: new Date()
+                });
+                showCustomDialog({message: `Added "${name}" to your shopping list!`});
+            } catch (e) {
+                console.error("Error adding item to shopping list: ", e);
+                showCustomDialog({message: `Failed to add item to shopping list.`});
+            }
+        });
+
+        detailsForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!userId) return;
+
+            const itemId = detailsItemIdInput.value;
+            const itemType = detailsItemTypeInput.value;
+
+            const quantity = detailsQuantityInput.value.trim() ? parseFloat(detailsQuantityInput.value) : '';
+            const costPerUnit = detailsCostPerUnitInput.value.trim() ? parseFloat(detailsCostPerUnitInput.value) : '';
+            const calculatedCost = !isNaN(quantity) && !isNaN(costPerUnit) ? (quantity * costPerUnit) : '';
+
+            const updatedItem = {
+                name: detailsItemNameInput.value.trim(),
+                brand: detailsBrandInput.value.trim() || '',
+                storeName: detailsStoreNameInput.value.trim() || '',
+                quantity: quantity,
+                unit: detailsUnitInput.value.trim() || '',
+                byWeight: detailsByWeightCheckbox.checked,
+                pricePerUnit: costPerUnit,
+                price: calculatedCost,
+                packingSize: detailsPackingSizeInput.value.trim() || ''
+            };
+
+            try {
+                const itemRef = doc(db, `artifacts/${appId}/users/${userId}/${itemType}`, itemId);
+                await updateDoc(itemRef, updatedItem);
+                detailsModal.classList.add('hidden');
+            } catch (e) {
+                console.error("Error updating document: ", e);
+            }
+        });
+
+        detailsDeleteBtn.addEventListener('click', async () => {
+            if (!userId) return;
+            const itemId = detailsItemIdInput.value;
+            const itemType = detailsItemTypeInput.value;
+            showCustomDialog({
+                message: "Are you sure you want to delete this item? This action cannot be undone.",
+                onConfirm: async () => {
+                    try {
+                        const itemRef = doc(db, `artifacts/${appId}/users/${userId}/${itemType}`, itemId);
+                        await deleteDoc(itemRef);
+                        detailsModal.classList.add('hidden');
+                    } catch (e) {
+                        console.error("Error deleting document: ", e);
+                    }
+                },
+                onCancel: () => {}
+            });
+        });
+
+        // --- Meal Planner Logic ---
+
+        function startMealPlanListener() {
+            if (mealPlanListener) mealPlanListener();
+            const mealPlanCollectionRef = collection(db, `artifacts/${appId}/users/${userId}/mealPlans`);
+
+            mealPlanListener = onSnapshot(
+                mealPlanCollectionRef,
+                (snapshot) => {
+                    try {
+                        mealPlanContainer.innerHTML = '';
+                        const mealPlanData = {};
+                        snapshot.forEach((doc) => {
+                            mealPlanData[doc.id] = doc.data().meals;
+                        });
+
+                        const sortedDates = Object.keys(mealPlanData).sort();
+
+                        if (sortedDates.length === 0) {
+                            mealPlanContainer.innerHTML = '<p class="text-center text-gray-500">Your meal plan is empty. Add a meal to get started!</p>';
+                        } else {
+                            sortedDates.forEach((date) => {
+                                renderMealPlanForDate(date, mealPlanData[date]);
+                            });
+                        }
+                    } catch (err) {
+                        console.error("Error fetching meal plan:", err);
+                        mealPlanContainer.innerHTML = '<p class="text-center text-red-500">Failed to load meal plan data.</p>';
+                    }
+                },
+                (err) => {
+                    console.error("Firestore onSnapshot error:", err);
+                    mealPlanContainer.innerHTML = '<p class="text-center text-red-500">Failed to connect to the database.</p>';
+                }
+            );
+        }
+
+        addMealForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!userId) return;
+
+            const date = mealDateInput.value;
+            const mealName = mealNameSelect.value;
+
+            if (!date || !mealName) return;
+
+            try {
+                const docRef = doc(db, `artifacts/${appId}/users/${userId}/mealPlans`, date);
+                
+                const docSnap = await getDoc(docRef);
+                const mealsForDate = docSnap.exists() ? docSnap.data().meals : [];
+                
+                const updatedMeals = [...mealsForDate, { id: crypto.randomUUID(), name: mealName }];
+
+                await setDoc(docRef, { meals: updatedMeals });
+            } catch (err) {
+                console.error("Error adding meal:", err);
+            }
+        });
+        
+        mealPlanContainer.addEventListener('click', async (e) => {
+            if (e.target.closest('.delete-meal-btn')) {
+                const btn = e.target.closest('.delete-meal-btn');
+                const date = btn.dataset.date;
+                const mealId = btn.dataset.mealid;
+                
+                showCustomDialog({
+                    message: "Are you sure you want to remove this meal?",
+                    onConfirm: async () => {
+                        try {
+                            const docRef = doc(db, `artifacts/${appId}/users/${userId}/mealPlans`, date);
+                            const docSnap = await getDoc(docRef);
+                            const mealsForDate = docSnap.exists() ? docSnap.data().meals : [];
+                            const updatedMeals = mealsForDate.filter(m => m.id !== mealId);
+
+                            if (updatedMeals.length > 0) {
+                                await updateDoc(docRef, { meals: updatedMeals });
+                            } else {
+                                await deleteDoc(docRef);
+                            }
+                        } catch (err) {
+                            console.error("Error removing meal:", err);
+                        }
+                    },
+                    onCancel: () => {}
+                });
+            }
+        });
+
+        function renderMealPlanForDate(date, meals) {
+            const dayCard = document.createElement('div');
+            dayCard.className = 'bg-gray-100 dark:bg-gray-700 p-6 rounded-xl shadow-md';
+            dayCard.innerHTML = `
+                <h3 class="text-xl font-bold mb-4">${date}</h3>
+                <ul class="space-y-3"></ul>
+            `;
+            const mealList = dayCard.querySelector('ul');
+            meals.forEach(meal => {
+                const mealItem = document.createElement('li');
+                mealItem.className = 'flex items-center justify-between p-3 bg-white dark:bg-gray-800 rounded-lg shadow-sm';
+                mealItem.innerHTML = `
+                    <span class="text-lg text-gray-800 dark:text-gray-200">${meal.name}</span>
+                    <button class="delete-meal-btn p-1 text-gray-400 hover:text-red-500 transition-colors duration-200" data-date="${date}" data-mealid="${meal.id}">
+                         <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                    </button>
+                `;
+                mealList.appendChild(mealItem);
+            });
+            mealPlanContainer.appendChild(dayCard);
+        }
+        
+        // --- Recipes Logic ---
+
+        function startRecipesListener() {
+            if (recipesListener) recipesListener();
+            const recipesCollectionRef = collection(db, `artifacts/${appId}/users/${userId}/recipes`);
+
+            recipesListener = onSnapshot(
+                recipesCollectionRef,
+                (snapshot) => {
+                    recipesListContainer.innerHTML = '';
+                    mealNameSelect.innerHTML = '<option value="" disabled selected>Select a recipe...</option>';
+                    if (snapshot.empty) {
+                        recipesListContainer.innerHTML = '<p class="text-center text-gray-500">You have no saved recipes.</p>';
+                    } else {
+                        snapshot.forEach((doc) => {
+                            const recipe = doc.data();
+                            renderRecipeItem(doc.id, recipe);
+                            
+                            const option = document.createElement('option');
+                            option.value = recipe.name;
+                            option.textContent = recipe.name;
+                            mealNameSelect.appendChild(option);
+                        });
+                    }
+                },
+                (err) => {
+                    console.error("Firestore onSnapshot error for recipes:", err);
+                    recipesListContainer.innerHTML = '<p class="text-center text-red-500">Failed to load recipes.</p>';
+                }
+            );
+        }
+        
+        addRecipeForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!userId) return;
+            const name = recipeNameInput.value.trim();
+            const ingredientsStr = recipeIngredientsInput.value.trim();
+            const ingredients = ingredientsStr ? ingredientsStr.split(',').map(item => item.trim()) : [];
+
+            if (name === '') return;
+
+            try {
+                await addDoc(collection(db, `artifacts/${appId}/users/${userId}/recipes`), {
+                    name,
+                    ingredients: JSON.stringify(ingredients),
+                    createdAt: new Date()
+                });
+                recipeNameInput.value = '';
+                recipeIngredientsInput.value = '';
+            } catch (err) {
+                console.error("Error adding recipe:", err);
+            }
+        });
+        
+        function renderRecipeItem(recipeId, recipe) {
+            const recipeDiv = document.createElement('div');
+            recipeDiv.className = 'bg-gray-100 dark:bg-gray-700 p-6 rounded-xl shadow-md flex justify-between items-start';
+            const ingredients = JSON.parse(recipe.ingredients);
+            const ingredientsList = ingredients.length > 0 ? `
+                <p class="text-sm font-semibold mt-2">Ingredients:</p>
+                <ul class="list-disc list-inside text-sm text-gray-600 dark:text-gray-300">
+                    ${ingredients.map(item => `<li>${item}</li>`).join('')}
+                </ul>` : '';
+                
+            recipeDiv.innerHTML = `
+                <div>
+                    <h3 class="text-lg font-bold text-gray-800 dark:text-gray-200">${recipe.name}</h3>
+                    ${ingredientsList}
+                </div>
+                <button data-id="${recipeId}" class="delete-recipe-btn p-1 text-gray-400 hover:text-red-500">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                </button>
+            `;
+            
+            recipeDiv.querySelector('.delete-recipe-btn').addEventListener('click', async (e) => {
+                const id = e.currentTarget.dataset.id;
+                showCustomDialog({
+                    message: "Are you sure you want to delete this recipe?",
+                    onConfirm: async () => {
+                        try {
+                            const recipeRef = doc(db, `artifacts/${appId}/users/${userId}/recipes`, id);
+                            await deleteDoc(recipeRef);
+                        } catch (err) {
+                            console.error("Error deleting recipe:", err);
+                        }
+                    }
+                });
+            });
+            
+            recipesListContainer.appendChild(recipeDiv);
+        }
+        
+        // --- Items Page Logic (New) ---
+
+        /**
+         * Sets up a real-time listener for the public items collection.
+         */
+        function startGlobalItemsListener() {
+            if (globalItemsListener) globalItemsListener();
+            const itemsCollectionRef = collection(db, 'artifacts', appId, 'public', 'data', 'items');
+            const itemsQuery = query(itemsCollectionRef);
+
+            globalItemsListener = onSnapshot(itemsQuery, (snapshot) => {
+                itemsInventoryList.innerHTML = '';
+                itemsShopItems.innerHTML = '';
+
+                if (snapshot.empty) {
+                    itemsInventoryList.innerHTML = `<p class="text-gray-500 italic text-center">No items found. Add some new items!</p>`;
+                    itemsShopItems.innerHTML = `<p class="text-gray-500 italic text-center">No items found.</p>`;
+                    return;
+                }
+
+                snapshot.forEach((doc) => {
+                    const item = doc.data();
+
+                    // Render for Inventory List view
+                    const inventoryItemDiv = document.createElement('div');
+                    inventoryItemDiv.className = "bg-gray-50 dark:bg-gray-700 p-4 rounded-lg flex flex-col md:flex-row items-start md:items-center space-y-2 md:space-y-0 md:space-x-4 shadow-sm";
+                    inventoryItemDiv.innerHTML = `
+                        <div class="flex-shrink-0">
+                            <img src="${item.imageUrl}" onerror="this.onerror=null; this.src='https://placehold.co/100x100/e5e7eb/4b5563?text=No+Image';" alt="${item.name}" class="h-16 w-16 rounded-lg object-cover">
+                        </div>
+                        <div class="flex-grow">
+                            <h3 class="text-lg font-semibold text-gray-800 dark:text-gray-200">${item.name}</h3>
+                            <p class="text-sm text-gray-600 dark:text-gray-400">${item.description}</p>
+                            ${item.barcode ? `<p class="text-xs text-gray-400 dark:text-gray-500">Barcode: ${item.barcode}</p>` : ''}
+                        </div>
+                        <div class="flex-shrink-0 text-right">
+                            <p class="text-md font-medium text-gray-900 dark:text-gray-100">${item.price.toFixed(2)} ฿</p>
+                            <p class="text-sm text-gray-500 dark:text-gray-400">Stock: ${item.stock}</p>
+                        </div>
+                    `;
+                    itemsInventoryList.appendChild(inventoryItemDiv);
+
+                    // Render for Shop Card view
+                    const shopItemCard = document.createElement('div');
+                    shopItemCard.className = "bg-white dark:bg-gray-700 rounded-xl shadow-md overflow-hidden transform transition-transform duration-200 hover:scale-[1.02] cursor-pointer";
+                    shopItemCard.innerHTML = `
+                        <img src="${item.imageUrl}" onerror="this.onerror=null; this.src='https://placehold.co/400x300/e5e7eb/4b5563?text=No+Image';" alt="${item.name}" class="w-full h-48 object-cover">
+                        <div class="p-4">
+                            <h3 class="text-lg font-bold text-gray-800 dark:text-gray-200">${item.name}</h3>
+                            <p class="text-sm text-gray-600 dark:text-gray-400 mb-2">${item.description.substring(0, 50)}...</p>
+                            <div class="flex justify-between items-center mt-2">
+                                <span class="text-xl font-bold text-blue-600">${item.price.toFixed(2)} ฿</span>
+                                <button class="bg-blue-600 text-white px-4 py-2 rounded-lg font-semibold text-sm hover:bg-blue-700 transition-colors">Buy</button>
+                            </div>
+                        </div>
+                    `;
+                    itemsShopItems.appendChild(shopItemCard);
+                });
+            }, (error) => {
+                console.error("Error listening to global items collection:", error);
+            });
+        }
+
+        // Handle image capture
+        captureImageBtn.addEventListener('click', () => {
+            imageCaptureInput.click();
+        });
+
+        imageCaptureInput.addEventListener('change', (event) => {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    imagePreview.src = e.target.result;
+                    imagePreviewContainer.classList.remove('hidden');
+                    // Update the text input with the Base64 data.
+                    document.getElementById('items-itemImageUrl').value = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        // Handle barcode scanning
+        scanBarcodeBtn.addEventListener('click', () => {
+            barcodeScannerModal.classList.remove('hidden');
+            Quagga.init({
+                inputStream: {
+                    name: "Live",
+                    type: "LiveStream",
+                    target: document.querySelector('#barcode-scanner-modal #interactive'),
+                    constraints: {
+                        facingMode: "environment" // Use the back camera on mobile
+                    }
+                },
+                decoder: {
+                    readers: ["ean_reader", "code_128_reader", "upc_reader"]
+                }
+            }, function(err) {
+                if (err) {
+                    console.error("Quagga initialization error:", err);
+                    barcodeResult.textContent = "Error initializing scanner.";
+                    showToast("Error: Could not initialize scanner.", "error");
+                    return;
+                }
+                Quagga.start();
+            });
+
+            Quagga.onDetected(async function(result) {
+                const code = result.codeResult.code;
+                barcodeResult.textContent = `Found: ${code}`;
+                itemsItemBarcodeInput.value = code;
+                stopScanning();
+
+                try {
+                    const url = `https://api.upcitemdb.com/prod/trial/lookup?upc=${code}`;
+                    const response = await fetch(url);
+                    const data = await response.json();
+                    
+                    if (data.items && data.items.length > 0) {
+                        const item = data.items[0];
+                        itemsItemNameInput.value = item.title || '';
+                        itemsItemDescriptionInput.value = item.description || '';
+                        itemsItemImageUrlInput.value = item.images && item.images.length > 0 ? item.images[0] : '';
+                        
+                        if (item.images && item.images.length > 0) {
+                            imagePreview.src = item.images[0];
+                            imagePreviewContainer.classList.remove('hidden');
+                        } else {
+                            imagePreviewContainer.classList.add('hidden');
+                        }
+                        showToast(`Successfully found details for "${item.title}".`, "success");
+                    } else {
+                        showToast(`No item found for barcode ${code}.`, "info");
+                        itemsItemNameInput.value = '';
+                        itemsItemDescriptionInput.value = '';
+                        itemsItemImageUrlInput.value = '';
+                        imagePreviewContainer.classList.add('hidden');
+                    }
+                } catch (error) {
+                    console.error("Barcode lookup failed:", error);
+                    showToast("Failed to lookup barcode. Please enter details manually.", "error");
+                }
+            });
+        });
+
+        stopScanBtn.addEventListener('click', () => {
+            stopScanning();
+        });
+
+        function stopScanning() {
+            if (Quagga) {
+                Quagga.stop();
+            }
+            barcodeScannerModal.classList.add('hidden');
+        }
+        
+        itemsAddItemForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!userId) return;
+            const form = e.target;
+            
+            const itemData = {
+                name: form['items-itemName'].value,
+                description: form['items-itemDescription'].value,
+                price: parseFloat(form['items-itemPrice'].value),
+                stock: parseInt(form['items-itemStock'].value, 10),
+                barcode: form['items-itemBarcode'].value || null,
+                imageUrl: form['items-itemImageUrl'].value || "https://placehold.co/400x300/e5e7eb/4b5563?text=No+Image",
+                addedAt: new Date(),
+                ownerId: userId // Link to the user who added it
+            };
+            
+            try {
+                const itemsCollectionRef = collection(db, 'artifacts', appId, 'public', 'data', 'items');
+                await addDoc(itemsCollectionRef, itemData);
+                showCustomDialog({message: `Added "${itemData.name}" to the global items list.`});
+                form.reset();
+                imagePreviewContainer.classList.add('hidden');
+            } catch (error) {
+                console.error("Error adding global item:", error);
+                showCustomDialog({message: `Failed to add item.`});
+            }
+        });
+
+        // --- Utility Functions ---
+        function showToast(message, type = "success") {
+            const toastContainer = document.getElementById("toast-container");
+            const toast = document.createElement("div");
+            toast.className = `p-4 mb-2 rounded-xl text-white shadow-lg transition-all transform ease-in-out duration-300`;
+            
+            if (type === "success") {
+                toast.classList.add("bg-green-500");
+            } else if (type === "error") {
+                toast.classList.add("bg-red-500");
+            } else if (type === "info") {
+                toast.classList.add("bg-blue-500");
+            }
+
+            toast.innerHTML = `<div class="flex items-center">
+                <span>${message}</span>
+            </div>`;
+            
+            toastContainer.appendChild(toast);
+            
+            setTimeout(() => {
+                toast.classList.add("-translate-y-full", "opacity-0");
+                toast.addEventListener("transitionend", () => toast.remove());
+            }, 3000);
+        }
+
+        function showCustomDialog({ message, onConfirm, onCancel }) {
+            const existingDialog = document.getElementById('customDialog');
+            if (existingDialog) existingDialog.remove();
+
+            const dialogHtml = `
+            <div id="customDialog" class="fixed inset-0 z-[100] flex items-center justify-center p-4 modal-bg">
+                <div class="bg-white dark:bg-gray-800 p-8 rounded-xl shadow-lg w-full max-w-sm">
+                    <p class="text-center text-lg text-gray-800 dark:text-gray-200 mb-6">${message}</p>
+                    <div class="flex justify-center gap-4">
+                        <button id="cancelBtn" class="p-3 w-full bg-gray-300 dark:bg-gray-700 text-gray-800 dark:text-gray-200 rounded-xl font-medium hover:bg-gray-400 dark:hover:bg-gray-600">Cancel</button>
+                        <button id="confirmBtn" class="p-3 w-full bg-red-600 text-white rounded-xl font-medium hover:bg-red-700">OK</button>
+                    </div>
+                </div>
+            </div>`;
+            document.body.insertAdjacentHTML('beforeend', dialogHtml);
+
+            const dialog = document.getElementById('customDialog');
+            const confirmBtn = document.getElementById('confirmBtn');
+            const cancelBtn = document.getElementById('cancelBtn');
+
+            confirmBtn.addEventListener('click', () => {
+                if (onConfirm) onConfirm();
+                dialog.remove();
+            });
+
+            cancelBtn.addEventListener('click', () => {
+                if (onCancel) onCancel();
+                dialog.remove();
+            });
+        }
+    </script>
+</body>
+</html>
